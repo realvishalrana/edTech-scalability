@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Status values: BACKLOG | TODO | IN_PROGRESS | REVIEW | DONE
+// Priority values: LOW | MEDIUM | HIGH | URGENT
+// SQLite does not support enums; we store them as strings and validate in the API
+
+model Ticket {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  status      String    @default("BACKLOG")
+  priority    String    @default("MEDIUM")
+  assignee    String?
+  teamTag     String?
+
+  parentId    String?
+  parent      Ticket?   @relation("Subtasks", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Ticket[]  @relation("Subtasks")
+
+  comments    Comment[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+  @@index([assignee])
+  @@index([teamTag])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  body      String
+  author    String
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+}
