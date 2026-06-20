@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <title>Exec Engine Test</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
+    button { padding: 8px 16px; margin: 4px; cursor: pointer; background: #0e639c; color: white; border: none; border-radius: 4px; }
+    button:hover { background: #1177bb; }
+    #log { margin-top: 16px; background: #252526; padding: 12px; border-radius: 4px; white-space: pre-wrap; min-height: 100px; }
+  </style>
+</head>
+<body>
+  <h2>Code Execution Engine</h2>
+  <button onclick="run('javascript', &quot;console.log('Hello from JS: ' + Date.now())&quot;)">Run JS</button>
+  <button onclick="run('python', &quot;print('Hello from Python')&quot;)">Run Python</button>
+  <button onclick="run('javascript', 'while(true){}')">Timeout (JS)</button>
+  <button onclick="run('javascript', &quot;throw new Error('boom')&quot;)">Error (JS)</button>
+  <pre id="log">Waiting for events...</pre>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const logEl = document.getElementById('log');
+
+    function log(msg) {
+      logEl.textContent += '\n' + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    async function run(language, code) {
+      const res = await fetch('/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: 'test-user', language, code }),
+      });
+      const { job_id, status } = await res.json();
+      log(`[${job_id.slice(0, 8)}] queued (${language})`);
+      socket.emit('subscribe', job_id);
+    }
+
+    socket.on('status', (s) => {
+      const prefix = `[${s.job_id.slice(0, 8)}]`;
+      if (s.result) {
+        log(`${prefix} ${s.status} | ${s.result.status} | ${s.result.execution_time_ms}ms\n${prefix} output: ${s.result.output.trim()}`);
+      } else {
+        log(`${prefix} ${s.status}`);
+      }
+    });
+
+    socket.on('connect', () => log('Socket connected'));
+  </script>
+</body>
+</html>
